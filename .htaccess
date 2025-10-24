@@ -1,0 +1,5 @@
+ErrorDocument 404 /404.php
+<Files "xmlrpc.php">
+   Order Allow,Deny
+   Deny from all
+</Files>
