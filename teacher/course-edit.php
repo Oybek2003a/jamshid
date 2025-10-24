@@ -236,8 +236,8 @@ include '../navbar.php';
                                             <input type="hidden" name="topics[<?php echo $index; ?>][assignments][<?php echo $assignment_index; ?>][name]" value="<?php echo htmlspecialchars($assignment['name']); ?>">
                                             <input type="hidden" name="topics[<?php echo $index; ?>][assignments][<?php echo $assignment_index; ?>][description]" value="<?php echo htmlspecialchars($assignment['description'] ?? ''); ?>">
                                             <input type="hidden" name="topics[<?php echo $index; ?>][assignments][<?php echo $assignment_index; ?>][time]" value="<?php echo $assignment['time_limit']; ?>">
-                                            <input type="hidden" name="topics[<?php echo $index; ?>][assignments][<?php echo $assignment_index; ?>][score]" value="<?php echo $assignment['total_score']; ?>">
-                                            <input type="hidden" name="topics[<?php echo $index; ?>][assignments][<?php echo $assignment_index; ?>][pass_score]" value="<?php echo $assignment['passing_score']; ?>">
+                                            <input type="hidden" name="topics[<?php echo $index; ?>][assignments][<?php echo $assignment_index; ?>][score]" value="<?php echo $assignment['max_score']; ?>">
+                                            <input type="hidden" name="topics[<?php echo $index; ?>][assignments][<?php echo $assignment_index; ?>][pass_score]" value="<?php echo $assignment['pass_score']; ?>">
                                             
                                             <div class="d-flex align-items-center flex-grow-1">
                                                 <div class="content-icon assignment-icon me-3">
@@ -249,12 +249,12 @@ include '../navbar.php';
                                                 <div>
                                                     <h6 class="mb-1"><?php echo htmlspecialchars($assignment['name']); ?></h6>
                                                     <small class="text-muted">
-                                                        <span class="badge bg-warning text-dark me-2"><?php 
-                                                            echo $assignment['type'] == 'test' ? 'Test' : 
-                                                                ($assignment['type'] == 'masala' ? 'Masala' : 'Yozma'); 
+                                                        <span class="badge bg-warning text-dark me-2"><?php
+                                                            echo $assignment['type'] == 'test' ? 'Test' :
+                                                                ($assignment['type'] == 'masala' ? 'Masala' : 'Yozma');
                                                         ?></span>
                                                         <i class="fa-regular fa-clock me-1"></i><?php echo $assignment['time_limit']; ?> daqiqa
-                                                        <i class="fa-solid fa-star ms-2 me-1"></i><?php echo $assignment['total_score']; ?> ball
+                                                        <i class="fa-solid fa-star ms-2 me-1"></i><?php echo $assignment['max_score']; ?> ball
                                                     </small>
                                                 </div>
                                             </div>
@@ -444,6 +444,7 @@ include '../navbar.php';
 let topicCounter = <?php echo count($topics_data); ?>;
 let currentTopicId = null;
 let currentTopicNumber = null;
+let editingAssignmentElement = null;
 
 function addTopic() {
     const topicHtml = `
@@ -554,7 +555,10 @@ function removeAssignment(assignmentId, element) {
 function openAssignmentModal(topicId, topicNumber) {
     currentTopicId = topicId;
     currentTopicNumber = topicNumber;
-    
+
+    // Tahrirlash rejimini bekor qilish
+    editingAssignmentElement = null;
+
     // Formani tozalash
     document.getElementById('assignmentType').value = '';
     document.getElementById('assignmentName').value = '';
@@ -562,7 +566,39 @@ function openAssignmentModal(topicId, topicNumber) {
     document.getElementById('assignmentTime').value = '';
     document.getElementById('assignmentScore').value = '';
     document.getElementById('assignmentPassScore').value = '';
-    
+
+    const modal = new bootstrap.Modal(document.getElementById('assignmentModal'));
+    modal.show();
+}
+
+function editAssignment(assignmentId) {
+    // Topshiriq elementini topish
+    const assignmentElement = document.querySelector(`.assignment-item[data-assignment-id="${assignmentId}"]`);
+    if (!assignmentElement) {
+        alert('Topshiriq topilmadi!');
+        return;
+    }
+
+    // Tahrirlash rejimini belgilash
+    editingAssignmentElement = assignmentElement;
+
+    // Topshiriq ma'lumotlarini olish
+    const typeInput = assignmentElement.querySelector('input[name*="[type]"]');
+    const nameInput = assignmentElement.querySelector('input[name*="[name]"]');
+    const descInput = assignmentElement.querySelector('input[name*="[description]"]');
+    const timeInput = assignmentElement.querySelector('input[name*="[time]"]');
+    const scoreInput = assignmentElement.querySelector('input[name*="[score]"]');
+    const passScoreInput = assignmentElement.querySelector('input[name*="[pass_score]"]');
+
+    // Modalni to'ldirish
+    document.getElementById('assignmentType').value = typeInput ? typeInput.value : '';
+    document.getElementById('assignmentName').value = nameInput ? nameInput.value : '';
+    document.getElementById('assignmentDescription').value = descInput ? descInput.value : '';
+    document.getElementById('assignmentTime').value = timeInput ? timeInput.value : '';
+    document.getElementById('assignmentScore').value = scoreInput ? scoreInput.value : '';
+    document.getElementById('assignmentPassScore').value = passScoreInput ? passScoreInput.value : '';
+
+    // Modalni ochish
     const modal = new bootstrap.Modal(document.getElementById('assignmentModal'));
     modal.show();
 }
@@ -574,62 +610,102 @@ function saveAssignment() {
     const time = document.getElementById('assignmentTime').value;
     const score = document.getElementById('assignmentScore').value;
     const passScore = document.getElementById('assignmentPassScore').value;
-    
+
     if (!type || !name || !time) {
         alert('Iltimos, barcha majburiy maydonlarni to\'ldiring!');
         return;
     }
-    
-    const contentDiv = document.getElementById(`${currentTopicId}_content`);
-    
-    // Empty state ni olib tashlash
-    const emptyState = contentDiv.querySelector('.empty-state');
-    if (emptyState) emptyState.remove();
-    
-    const assignmentCount = contentDiv.querySelectorAll('.assignment-item').length;
-    
+
     const typeIcons = {
         'test': 'fa-list-check',
         'masala': 'fa-code',
         'yozma': 'fa-pen-to-square'
     };
-    
+
     const typeNames = {
         'test': 'Test',
         'masala': 'Masala',
         'yozma': 'Yozma'
     };
-    
-    const assignmentHtml = `
-        <div class="content-item assignment-item">
-            <input type="hidden" name="topics[${currentTopicNumber}][assignments][${assignmentCount}][type]" value="${type}">
-            <input type="hidden" name="topics[${currentTopicNumber}][assignments][${assignmentCount}][name]" value="${name}">
-            <input type="hidden" name="topics[${currentTopicNumber}][assignments][${assignmentCount}][description]" value="${description}">
-            <input type="hidden" name="topics[${currentTopicNumber}][assignments][${assignmentCount}][time]" value="${time}">
-            <input type="hidden" name="topics[${currentTopicNumber}][assignments][${assignmentCount}][score]" value="${score}">
-            <input type="hidden" name="topics[${currentTopicNumber}][assignments][${assignmentCount}][pass_score]" value="${passScore}">
-            
-            <div class="d-flex align-items-center flex-grow-1">
-                <div class="content-icon assignment-icon me-3">
-                    <i class="fa-solid ${typeIcons[type]}"></i>
+
+    // Agar tahrirlash rejimida bo'lsa
+    if (editingAssignmentElement) {
+        // Hidden inputlarni yangilash
+        const typeInput = editingAssignmentElement.querySelector('input[name*="[type]"]');
+        const nameInput = editingAssignmentElement.querySelector('input[name*="[name]"]');
+        const descInput = editingAssignmentElement.querySelector('input[name*="[description]"]');
+        const timeInput = editingAssignmentElement.querySelector('input[name*="[time]"]');
+        const scoreInput = editingAssignmentElement.querySelector('input[name*="[score]"]');
+        const passScoreInput = editingAssignmentElement.querySelector('input[name*="[pass_score]"]');
+
+        if (typeInput) typeInput.value = type;
+        if (nameInput) nameInput.value = name;
+        if (descInput) descInput.value = description;
+        if (timeInput) timeInput.value = time;
+        if (scoreInput) scoreInput.value = score;
+        if (passScoreInput) passScoreInput.value = passScore;
+
+        // Ko'rinishni yangilash
+        const iconElement = editingAssignmentElement.querySelector('.assignment-icon i');
+        const titleElement = editingAssignmentElement.querySelector('h6');
+        const badgeElement = editingAssignmentElement.querySelector('.badge');
+        const timeElement = editingAssignmentElement.querySelector('.fa-clock').parentElement;
+        const scoreElement = editingAssignmentElement.querySelector('.fa-star').parentElement;
+
+        if (iconElement) iconElement.className = `fa-solid ${typeIcons[type]}`;
+        if (titleElement) titleElement.textContent = name;
+        if (badgeElement) badgeElement.textContent = typeNames[type];
+
+        // Vaqt va ballni yangilash
+        const timeText = timeElement.textContent.split(' ').slice(-1)[0];
+        timeElement.innerHTML = `<i class="fa-regular fa-clock me-1"></i>${time} daqiqa`;
+
+        const scoreText = scoreElement.textContent.split(' ').slice(-1)[0];
+        scoreElement.innerHTML = `<i class="fa-solid fa-star ms-2 me-1"></i>${score} ball`;
+
+        // Tahrirlash rejimini tugatish
+        editingAssignmentElement = null;
+    } else {
+        // Yangi topshiriq qo'shish
+        const contentDiv = document.getElementById(`${currentTopicId}_content`);
+
+        // Empty state ni olib tashlash
+        const emptyState = contentDiv.querySelector('.empty-state');
+        if (emptyState) emptyState.remove();
+
+        const assignmentCount = contentDiv.querySelectorAll('.assignment-item').length;
+
+        const assignmentHtml = `
+            <div class="content-item assignment-item">
+                <input type="hidden" name="topics[${currentTopicNumber}][assignments][${assignmentCount}][type]" value="${type}">
+                <input type="hidden" name="topics[${currentTopicNumber}][assignments][${assignmentCount}][name]" value="${name}">
+                <input type="hidden" name="topics[${currentTopicNumber}][assignments][${assignmentCount}][description]" value="${description}">
+                <input type="hidden" name="topics[${currentTopicNumber}][assignments][${assignmentCount}][time]" value="${time}">
+                <input type="hidden" name="topics[${currentTopicNumber}][assignments][${assignmentCount}][score]" value="${score}">
+                <input type="hidden" name="topics[${currentTopicNumber}][assignments][${assignmentCount}][pass_score]" value="${passScore}">
+
+                <div class="d-flex align-items-center flex-grow-1">
+                    <div class="content-icon assignment-icon me-3">
+                        <i class="fa-solid ${typeIcons[type]}"></i>
+                    </div>
+                    <div>
+                        <h6 class="mb-1">${name}</h6>
+                        <small class="text-muted">
+                            <span class="badge bg-warning text-dark me-2">${typeNames[type]}</span>
+                            <i class="fa-regular fa-clock me-1"></i>${time} daqiqa
+                            <i class="fa-solid fa-star ms-2 me-1"></i>${score} ball
+                        </small>
+                    </div>
                 </div>
-                <div>
-                    <h6 class="mb-1">${name}</h6>
-                    <small class="text-muted">
-                        <span class="badge bg-warning text-dark me-2">${typeNames[type]}</span>
-                        <i class="fa-regular fa-clock me-1"></i>${time} daqiqa
-                        <i class="fa-solid fa-star ms-2 me-1"></i>${score} ball
-                    </small>
-                </div>
+                <button type="button" class="btn btn-danger btn-icon btn-sm" onclick="this.closest('.content-item').remove()">
+                    <i class="fa-solid fa-times"></i>
+                </button>
             </div>
-            <button type="button" class="btn btn-danger btn-icon btn-sm" onclick="this.closest('.content-item').remove()">
-                <i class="fa-solid fa-times"></i>
-            </button>
-        </div>
-    `;
-    
-    contentDiv.insertAdjacentHTML('beforeend', assignmentHtml);
-    
+        `;
+
+        contentDiv.insertAdjacentHTML('beforeend', assignmentHtml);
+    }
+
     // Modalni yopish
     bootstrap.Modal.getInstance(document.getElementById('assignmentModal')).hide();
 }
@@ -640,11 +716,24 @@ document.addEventListener('DOMContentLoaded', function() {
         alert('<?php echo $_SESSION['success']; ?>');
         <?php unset($_SESSION['success']); ?>
     <?php endif; ?>
-    
+
     <?php if(isset($_SESSION['error'])): ?>
         alert('<?php echo $_SESSION['error']; ?>');
         <?php unset($_SESSION['error']); ?>
     <?php endif; ?>
+
+    <?php if(isset($_SESSION['warning'])): ?>
+        alert('<?php echo $_SESSION['warning']; ?>');
+        <?php unset($_SESSION['warning']); ?>
+    <?php endif; ?>
+
+    // Modal yopilganda tahrirlash rejimini bekor qilish
+    const assignmentModal = document.getElementById('assignmentModal');
+    if (assignmentModal) {
+        assignmentModal.addEventListener('hidden.bs.modal', function () {
+            editingAssignmentElement = null;
+        });
+    }
 });
 </script>
 
